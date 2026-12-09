@@ -12660,9 +12660,13 @@ function home(app){
       <button class="stall" id="b1" type="button"><div class="cloth" aria-hidden="true"></div><div class="in"><div class="ic">${ICON.card}</div><b>Peňaženka</b><span class="t">Chcem nakupovať v reštauráciách</span></div></button>
       <button class="stall sunny" id="b2" type="button"><div class="cloth" aria-hidden="true"></div><div class="in"><div class="ic">${ICON.register}</div><b>Pokladňa</b><span class="t">Predávam v našej reštaurácii</span></div></button>
     </div>
-    <p class="homenote">Dáta sa ukladajú v tomto tablete/notebooku. Nepoužívaj súkromné okno a nevymazávaj údaje prehliadača.</p>`;
+    <p class="homenote">Dáta sa ukladajú v tomto tablete/notebooku. Nepoužívaj súkromné okno a nevymazávaj údaje prehliadača.</p>${location.hash === '#ucitel' ? '<p><button class="btn sun" id="wipe" type="button">Učiteľ: vymazať všetko na tomto zariadení</button></p>' : ''}`;
   $('#b1').onclick = () => go('wallet');
   $('#b2').onclick = () => go('shop');
+  const wp = $('#wipe');
+  if (wp) wp.onclick = () => dialog(`<h2>Vymazať úplne všetko?</h2><p>Zmaže sa peňaženka, menu aj štatistika na tomto zariadení. Začne sa odznova. Toto nejde vrátiť.</p><div class="row"><button class="btn" id="y" type="button">Áno, vymazať všetko</button><button class="btn sec" id="n" type="button">Nie</button></div>`, () => {
+    $('#y').onclick = () => { try{ localStorage.removeItem('dm_wallet'); localStorage.removeItem('dm_shop'); }catch(e){} wallet = null; shop = null; order = {}; editing = false; shopTab = 'order'; closeDialog(); toast('Hotovo, všetko je vymazané.'); };
+    $('#n').onclick = closeDialog; });
 }
 
 /* ================= PEŇAŽENKA ================= */
