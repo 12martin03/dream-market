@@ -12626,6 +12626,12 @@ function load(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.par
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('Nepodarilo sa uložiť (súkromný režim?)'); } }
 let wallet = load('dm_wallet', null);
 let shop   = load('dm_shop', null);
+if (shop && (shop.revenue === undefined || !shop.byTeam)) {
+  const price = {}; (shop.menu||[]).forEach(m => price[m.n] = m.p);
+  const rev = Object.entries(shop.sales||{}).reduce((s,[k,q]) => s + q*(price[k]||0), 0);
+  shop.revenue = rev; shop.byTeam = rev ? {'Bez mena': rev} : {};
+  save('dm_shop', shop);
+}
 
 function toast(msg){ const l = $('#layer'); l.innerHTML = `<div class="overlay"><div class="modal" role="alertdialog" aria-modal="true"><p style="margin:0 0 14px;font-size:20px">${esc(msg)}</p><button class="btn block" id="tk">OK</button></div></div>`; $('#tk').onclick = () => l.innerHTML=''; $('#tk').focus(); }
 function dialog(html, wire){ const l = $('#layer'); l.innerHTML = `<div class="overlay"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`; wire && wire(l); }
@@ -12892,7 +12898,11 @@ function shopStats(el){
     <div class="paper" style="max-width:720px"><h3>Koľko minul každý tím</h3>
       ${teams.length ? teams.map(r=>`<div class="stat m"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/tmax*100)}%"></i></div><b>${euro(r[1])}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}</div>
     <div class="paper" style="max-width:720px"><h3>Čo hostia objednávali</h3>
-      ${items.length ? items.map(r=>`<div class="stat"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/imax*100)}%"></i></div><b>${r[1]}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}</div>`;
+      ${items.length ? items.map(r=>`<div class="stat"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/imax*100)}%"></i></div><b>${r[1]}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}</div>${location.hash === '#ucitel' ? '<div style="text-align:center"><button class="link light" id="rst" type="button" style="color:#cfe3d5">Učiteľ: vynulovať štatistiku</button></div>' : ''}`;
+  const rb = $('#rst');
+  if (rb) rb.onclick = () => dialog(`<h2>Vynulovať štatistiku?</h2><p>Zmažú sa sumy, tímy aj počty objednávok. Menu zostane.</p><div class="row"><button class="btn" id="y" type="button">Áno, vynulovať</button><button class="btn sec" id="n" type="button">Nie</button></div>`, () => {
+    $('#y').onclick = () => { shop.sales = {}; shop.orders = 0; shop.revenue = 0; shop.byTeam = {}; save('dm_shop', shop); closeDialog(); render(); };
+    $('#n').onclick = closeDialog; });
 }
 
 render();
