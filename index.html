@@ -163,9 +163,17 @@ input[type=text]:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 4px
 .ok .btn.sec{background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
 #video{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object-fit:cover}
 .qrbox{text-align:center}
-.qrbox img{width:min(72vw,400px);height:auto;image-rendering:pixelated;border:3px solid var(--ink);border-radius:14px;background:#fff}
+.qrbox img{width:min(72vw,400px,calc(100vh - 340px));min-width:200px;height:auto;image-rendering:pixelated;border:3px solid var(--ink);border-radius:14px;background:#fff}
 .qrbox .tot{font:700 34px var(--disp);color:var(--red);margin:0 0 10px}
 .qrbox .note{text-align:left}
+@media (min-width:760px) and (orientation:landscape){
+  .modal:has(.qrbox){max-width:800px}
+  .qrbox{display:grid;grid-template-columns:auto 1fr;column-gap:26px;align-items:center;text-align:left}
+  .qrbox img{grid-column:1;grid-row:1 / span 2;width:min(44vw,420px,calc(100vh - 130px));min-width:0}
+  .qrhead{grid-column:2;grid-row:1;align-self:end}
+  .qrinfo{grid-column:2;grid-row:2;align-self:start}
+  .qrbox .tot{font-size:46px}
+}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -12618,6 +12626,7 @@ function closeDialog(){ $('#layer').innerHTML=''; stopCam(); }
 
 /* ---------- navigácia ---------- */
 let view = 'home';
+window.addEventListener('hashchange', () => render());
 function go(v){ view = v; render(); window.scrollTo(0,0); }
 $('#homeBtn').innerHTML = ICON.home + ' Domov';
 $('#homeBtn').onclick = () => go('home');
@@ -12679,10 +12688,10 @@ function walletView(app){
     <div class="receipt-sheet" style="max-width:560px;margin-left:auto;margin-right:auto"><h3 style="font:700 22px var(--disp);margin:0 0 6px">Moje nákupy</h3>
       ${wallet.tx.length ? '<ul class="hist">'+wallet.tx.map(t=>`<li><div><b>${esc(t.r)}</b><small>${t.l && t.l.length ? t.l.map(x=>esc(x[1]+'× '+x[0])).join(', ') : 'ručná platba'} · ${esc(t.ts)}</small></div><span class="neg">−${euro(t.t)}</span></li>`).join('')+'</ul>' : '<p class="sub" style="margin:8px 0 0">Zatiaľ si nič nekúpil.</p>'}
     </div>
-    <div style="text-align:center"><button class="link light" id="reset" type="button" style="color:#cfe3d5">Nová peňaženka (vymaže túto)</button></div>`;
+    ${location.hash === '#ucitel' ? '<div style="text-align:center"><button class="link light" id="reset" type="button" style="color:#cfe3d5">Učiteľ: nová peňaženka (vymaže túto)</button></div>' : ''}`;
   $('#scan').onclick = openScan;
   $('#manual').onclick = manualPay;
-  $('#reset').onclick = () => dialog(`<h2>Vymazať peňaženku?</h2><p>Zostatok aj história sa stratia a začne sa odznova. Toto nejde vrátiť.</p><div class="row"><button class="btn" id="y" type="button">Áno, vymazať</button><button class="btn sec" id="n" type="button">Nie</button></div>`, l => {
+  if ($('#reset')) $('#reset').onclick = () => dialog(`<h2>Vymazať peňaženku?</h2><p>Zostatok aj história sa stratia a začne sa odznova. Toto nejde vrátiť.</p><div class="row"><button class="btn" id="y" type="button">Áno, vymazať</button><button class="btn sec" id="n" type="button">Nie</button></div>`, l => {
     $('#y').onclick = () => { wallet = null; try{ localStorage.removeItem('dm_wallet'); }catch(e){} closeDialog(); render(); };
     $('#n').onclick = closeDialog; });
 }
@@ -12836,11 +12845,12 @@ function showQR(){
   try{
     const qr = qrcode(0, 'M'); qr.addData(asciiJson(payload)); qr.make(); img = qr.createDataURL(8, 4);
   }catch(e){ return toast('Objednávka je príliš dlhá pre QR kód. Skráť názvy alebo odober položky.'); }
-  dialog(`<div class="qrbox"><h2>${esc(shop.name)}</h2><p class="tot">${euro(total)}</p><img src="${img}" alt="QR kód platby">
+  dialog(`<div class="qrbox"><div class="qrhead"><h2>${esc(shop.name)}</h2><p class="tot">${euro(total)}</p></div><img src="${img}" alt="QR kód platby"><div class="qrinfo">
     <p class="sub" style="margin-top:10px">Hosť si ho naskenuje v Peňaženke.<br>Kód: <b>${esc(payload.i)}</b></p>
-    <p class="note">Keď hosť ukáže zelenú obrazovku <b>ZAPLATENÉ</b> s týmto kódom, stlač „Hosť zaplatil“.</p>
-    <div class="row"><button class="btn sun" id="paid" type="button" style="flex:2">${ICON.check} Hosť zaplatil</button><button class="btn sec" id="cx" type="button">Späť</button></div></div>`, () => {
+    <p class="note">Keď hosť ukáže zelenú obrazovku <b>ZAPLATENÉ</b> s týmto kódom, stlač „Hosť zaplatil“ (alebo kláves Enter).</p>
+    <div class="row"><button class="btn sun" id="paid" type="button" style="flex:2">${ICON.check} Hosť zaplatil</button><button class="btn sec" id="cx" type="button">Späť</button></div></div></div>`, () => {
     $('#cx').onclick = closeDialog;
+    $('#paid').focus({preventScroll:true});
     $('#paid').onclick = () => {
       lines.forEach(l => { const k = l[0]; shop.sales[k] = (shop.sales[k]||0) + l[1]; });
       shop.orders++; order = {}; save('dm_shop', shop); closeDialog(); render();
