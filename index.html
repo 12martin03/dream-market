@@ -146,6 +146,13 @@ input[type=text]:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 4px
 .stat .bar{height:16px;background:#eef2ee;border-radius:8px;overflow:hidden}
 .stat .bar i{display:block;height:100%;background:var(--red);border-radius:8px}
 .stat b{text-align:right;font:700 20px var(--disp)}
+.stat.m{grid-template-columns:minmax(110px,220px) 1fr 84px}
+.teamchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.teamchips button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:700 17px var(--disp)}
+.teamchips button:hover{border-color:var(--red)}
+.revenue{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.revenue span{font:600 22px var(--disp)}
+.revenue b{font:700 56px/1 var(--disp);color:var(--red)}
 
 /* dialógy */
 .overlay{position:fixed;inset:0;background:rgba(8,28,18,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;animation:fade .2s ease-out}
@@ -12766,7 +12773,7 @@ function pay(o){
   wallet.balance -= o.t; wallet.paid.push(o.i); wallet.tx.unshift({id:o.i, r:o.r, l:o.l, t:o.t, ts});
   save('dm_wallet', wallet);
   const l = $('#layer'); l.innerHTML = `<div class="overlay ok"><div class="modal" role="dialog" aria-modal="true"><div class="okmark">${ICON.check}</div><h2 style="font-size:30px">ZAPLATENÉ</h2>
-    <div class="big">${euro(o.t)}</div><p>${esc(o.r)} · ${esc(ts)}<br>Kód: <b>${esc(o.i)}</b></p>
+    <p style="font:700 28px var(--disp);margin:0">${esc(wallet.team)}</p><div class="big">${euro(o.t)}</div><p>${esc(o.r)} · ${esc(ts)}<br>Kód: <b>${esc(o.i)}</b></p>
     <p>Ukáž túto obrazovku pokladni.</p><p>Zostatok: <b>${euro(wallet.balance)}</b></p>
     <button class="btn sec block" id="k" type="button">Zavrieť</button></div></div>`;
   $('#k').onclick = () => { closeDialog(); render(); };
@@ -12804,7 +12811,7 @@ function shopSetup(app){
     if (!name) return toast('Napíš názov reštaurácie.');
     if (!menu.length) return toast('Pridaj aspoň jednu položku.');
     if (menu.some(x=>!(x.p>0))) return toast('Každá položka musí mať cenu väčšiu ako 0.');
-    shop = {name, menu, sales:(shop&&shop.sales)||{}, orders:(shop&&shop.orders)||0}; order = {}; editing = false; save('dm_shop', shop); render();
+    shop = {name, menu, sales:(shop&&shop.sales)||{}, orders:(shop&&shop.orders)||0, revenue:(shop&&shop.revenue)||0, byTeam:(shop&&shop.byTeam)||{}}; order = {}; editing = false; save('dm_shop', shop); render();
   };
 }
 
@@ -12851,18 +12858,41 @@ function showQR(){
     <div class="row"><button class="btn sun" id="paid" type="button" style="flex:2">${ICON.check} Hosť zaplatil</button><button class="btn sec" id="cx" type="button">Späť</button></div></div></div>`, () => {
     $('#cx').onclick = closeDialog;
     $('#paid').focus({preventScroll:true});
-    $('#paid').onclick = () => {
-      lines.forEach(l => { const k = l[0]; shop.sales[k] = (shop.sales[k]||0) + l[1]; });
-      shop.orders++; order = {}; save('dm_shop', shop); closeDialog(); render();
-    };
+    $('#paid').onclick = () => askTeam(lines, total);
+  });
+}
+
+function recordSale(lines, total, team){
+  lines.forEach(l => { const k = l[0]; shop.sales[k] = (shop.sales[k]||0) + l[1]; });
+  shop.orders++; shop.revenue = (shop.revenue||0) + total;
+  shop.byTeam = shop.byTeam || {}; const k = (team||'').trim() || 'Bez mena'; shop.byTeam[k] = (shop.byTeam[k]||0) + total;
+  order = {}; save('dm_shop', shop); closeDialog(); render();
+}
+
+function askTeam(lines, total){
+  const known = Object.keys(shop.byTeam || {}).filter(k => k !== 'Bez mena');
+  dialog(`<h2>Kto zaplatil?</h2><p class="sub">Názov tímu je na zelenej obrazovke hosťa.</p>
+    ${known.length ? '<div class="teamchips">' + known.map((k,i)=>`<button type="button" data-k="${i}">${esc(k)}</button>`).join('') + '</div>' : ''}
+    <label for="tm">Názov alebo číslo tímu</label><input type="text" id="tm" maxlength="30" autocomplete="off">
+    <div class="row"><button class="btn sun" id="ok" type="button" style="flex:2">${ICON.check} Hotovo</button><button class="btn sec" id="skip" type="button">Preskočiť</button></div>`, () => {
+    const inp = $('#tm'); inp.focus();
+    $('#layer').querySelectorAll('[data-k]').forEach(b => b.onclick = () => recordSale(lines, total, known[+b.dataset.k]));
+    $('#ok').onclick = () => recordSale(lines, total, inp.value);
+    $('#skip').onclick = () => recordSale(lines, total, '');
+    inp.onkeydown = e => { if (e.key === 'Enter') recordSale(lines, total, inp.value); };
   });
 }
 
 function shopStats(el){
-  const rows = Object.entries(shop.sales).sort((a,b)=>b[1]-a[1]); const max = rows.length ? rows[0][1] : 1;
-  el.innerHTML = `<div class="paper" style="max-width:720px"><h3>Čo hostia objednávali</h3><p class="sub">Počet zaplatených objednávok: <b>${shop.orders}</b></p>
-    ${rows.length ? rows.map(r=>`<div class="stat"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/max*100)}%"></i></div><b>${r[1]}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}
-    </div>`;
+  const rev = shop.revenue || 0;
+  const items = Object.entries(shop.sales).sort((a,b)=>b[1]-a[1]); const imax = items.length ? items[0][1] : 1;
+  const teams = Object.entries(shop.byTeam || {}).sort((a,b)=>b[1]-a[1]); const tmax = teams.length ? teams[0][1] : 1;
+  el.innerHTML = `<div class="paper" style="max-width:720px"><div class="revenue"><span>Hostia u nás minuli</span><b>${euro(rev)}</b></div>
+      <p class="sub" style="margin:6px 0 0">z ${shop.orders} zaplatených objednávok</p></div>
+    <div class="paper" style="max-width:720px"><h3>Koľko minul každý tím</h3>
+      ${teams.length ? teams.map(r=>`<div class="stat m"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/tmax*100)}%"></i></div><b>${euro(r[1])}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}</div>
+    <div class="paper" style="max-width:720px"><h3>Čo hostia objednávali</h3>
+      ${items.length ? items.map(r=>`<div class="stat"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(6, r[1]/imax*100)}%"></i></div><b>${r[1]}</b></div>`).join('') : '<p class="sub">Zatiaľ nič.</p>'}</div>`;
 }
 
 render();
