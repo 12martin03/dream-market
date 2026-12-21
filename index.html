@@ -12624,7 +12624,7 @@ const ICON = {
 
 function load(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('Nepodarilo sa uložiť (súkromný režim?)'); } }
-const EPOCH = '2026-12-21-ostry';
+const EPOCH = '2026-12-21-trieda2';
 try{ if (localStorage.getItem('dm_epoch') !== EPOCH){ localStorage.removeItem('dm_wallet'); localStorage.removeItem('dm_shop'); localStorage.setItem('dm_epoch', EPOCH); } }catch(e){}
 let wallet = load('dm_wallet', null);
 let shop   = load('dm_shop', null);
